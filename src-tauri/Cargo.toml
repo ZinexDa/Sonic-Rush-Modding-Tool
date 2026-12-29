@@ -1,6 +1,6 @@
 [package]
 name = "sonic-rush-modding-tool"
-version = "0.1.0-dev"
+version = "0.1.0"
 edition = "2021"
 publish = false
 

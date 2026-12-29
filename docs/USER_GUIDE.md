@@ -101,4 +101,4 @@ The tool checks package structure, paths, size limits and selected special files
 | Ctrl+B | Build a ZIP |
 | F1 | Open the online guide |
 
-The online **Guide** link needs access to the repository. This Markdown file is also available locally under `docs/USER_GUIDE.md`.
+The **Guide** button opens this page on GitHub. For an offline copy, save the page or open `docs/USER_GUIDE.md` in the source download.

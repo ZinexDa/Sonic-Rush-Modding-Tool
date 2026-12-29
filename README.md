@@ -2,7 +2,11 @@
 
 A Windows desktop editor for the [Sonic Rush PC and Android Port](https://github.com/ZinexDa/Sonic-Rush-PC-and-Android-Port). Make a character recolor, preview an animation, convert a custom mesh or build one mod ZIP for both launchers.
 
-**Development preview.** This repository is private during testing. No releases are published.
+**[Download Sonic Rush Modding Tool for Windows x64](https://github.com/ZinexDa/Sonic-Rush-Modding-Tool/releases/latest/download/Sonic-Rush-Modding-Tool-Windows-x64.exe)** · [Release notes](https://github.com/ZinexDa/Sonic-Rush-Modding-Tool/releases/latest)
+
+Run the standalone EXE. It includes the editor and Blender add-on. The app uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Model preview requires WebGL 2. Install Blender 4.2 or later if you want to convert meshes or use the add-on.
+
+Bring your own converted game data for previews and editing. You can create a project and package existing resources without installing Blender. The editor runs on Windows and creates ZIPs for both Windows and Android.
 
 [First mod tutorial](docs/USER_GUIDE.md) · [Blender and DCM conversion](docs/MODELS.md) · [Contributor and AI agent notes](AGENTS.md)
 

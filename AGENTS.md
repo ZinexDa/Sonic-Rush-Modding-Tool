@@ -1,6 +1,6 @@
 # Working on Sonic Rush Modding Tool
 
-This repository contains a separate Tauri 2 desktop editor. Preserve the English UI and local workflow. Keep the project private while it is being tested. A release, a public visibility change or a push to the game port is a separate user decision.
+This repository contains a separate Tauri 2 desktop editor. Preserve the English UI and local workflow. The repository is public. Keep private fixtures and generated game resources out of Git. Publishing another release or pushing to the game port requires separate user authorization.
 
 ## Where to work
 
