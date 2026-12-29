@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sonic Rush Modding Tool</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="formats.js" defer></script>
+  <script src="preview.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="editors.js" defer></script>
+</head>
+<body>
+  <header class="rail"><i></i><h1>SONIC RUSH MODDING TOOL</h1><i></i></header>
+  <main>
+    <aside>
+      <div class="hero"><div class="logo"><img id="logo" src="intro/mark.png" alt="Sonic Rush"></div></div>
+      <nav aria-label="Tools">
+        <button data-tab="project" aria-current="page">PROJECT</button>
+        <button data-tab="files">FILES</button>
+        <button data-tab="models">MODELS</button>
+        <button data-tab="colors">COLORS</button>
+        <button data-tab="blender">BLENDER</button>
+      </nav>
+    </aside>
+    <div class="workspace">
+      <div class="toolbar">
+        <h2 id="heading">PROJECT</h2>
+        <div class="row">
+          <button id="new" title="Create a new project (Ctrl+N)">New</button>
+          <button id="open" title="Open a mod project (Ctrl+O)">Open</button>
+          <button id="docs" title="User guide (F1)">Guide <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+      <div id="pages">
+        <section id="project">
+          <div class="row spread">
+            <h3 id="projectTitle">New project</h3>
+            <button class="compact" id="folder" data-project>Show folder</button>
+          </div>
+          <p id="projectPath" class="path">Choose a parent folder when you create the project.</p>
+          <form id="metadata" class="grid">
+            <label>Mod name<input name="name" placeholder="My first mod" required autocomplete="off"></label>
+            <label>Mod ID<input name="id" placeholder="my-first-mod" required autocomplete="off" spellcheck="false"></label>
+            <label>Author<input name="author" placeholder="Optional" autocomplete="off"></label>
+            <label>Version<input name="version" value="1.0.0" required autocomplete="off"></label>
+            <label class="wide">Description<input name="description" placeholder="What does your mod change?" autocomplete="off"></label>
+            <div class="wide row end">
+              <button id="revert" type="button" hidden>Cancel</button>
+              <button class="primary" id="save" type="submit">Create project</button>
+            </div>
+          </form>
+          <div class="linkrow">
+            <div>
+              <h3>Game data</h3>
+              <p id="discPath" class="path"></p>
+            </div>
+            <button id="disc">Select disc</button>
+          </div>
+        </section>
+        <section id="files" hidden>
+          <div class="row spread">
+            <h3 id="fileTitle">Replacement files</h3>
+            <div class="row">
+              <button id="refresh" data-project>Refresh</button>
+              <button id="add" data-project class="primary">Add file</button>
+            </div>
+          </div>
+          <p>Match each file's path inside the game's <code>disc</code> folder.</p>
+          <div id="fileList"></div>
+        </section>
+        <section id="models" hidden>
+          <div class="row spread">
+            <div class="row switch">
+              <button id="viewMode" aria-pressed="true">Preview</button>
+              <button id="convertMode" aria-pressed="false">Convert</button>
+            </div>
+            <button id="pickModel">Open DCM</button>
+          </div>
+          <div id="viewer">
+            <div class="row">
+              <label class="fill">Game model<select id="baseModel">
+                <option value="player/son.dcm">Sonic</option>
+                <option value="player/blz.dcm">Blaze</option>
+                <option value="player/son_ball.dcm">Sonic • Ball</option>
+                <option value="player/blz_spin.dcm">Blaze • Spin</option>
+              </select></label>
+              <button id="loadBase">Load model</button>
+              <button id="pickAnim" data-model>Open DCA</button>
+              <button id="gameAnim" data-model>Game clips</button>
+            </div>
+            <div id="viewport">
+              <canvas id="preview" aria-label="3D model preview" hidden></canvas>
+              <div id="previewEmpty">Open a DCM file or load a game model.</div>
+              <div id="modelInfo" hidden></div>
+              <div id="orbit" class="row" hidden>
+                <button id="modelColors" class="compact">Textures</button>
+                <button id="reset" class="compact">Reset view</button>
+              </div>
+            </div>
+            <div class="row timeline">
+              <select id="clip" aria-label="Animation clip" disabled><option>Bind pose</option></select>
+              <button id="play" disabled>Play</button>
+              <input type="range" id="time" min="0" max="0" value="0" aria-label="Animation frame" disabled>
+              <output id="frame">0 / 0</output>
+            </div>
+            <p id="modelHint">Drag to rotate and scroll to zoom. Game clips use <code>player/son.dca</code>.</p>
+          </div>
+          <form id="convert" class="grid" hidden>
+            <label class="wide">Source model
+              <span class="row"><input id="source" readonly placeholder="FBX, glTF, GLB or BLEND"><button type="button" id="chooseSource">Browse</button></span>
+            </label>
+            <label>Template and output path
+              <input id="target" value="player/son.dcm" required list="targets" spellcheck="false">
+            </label>
+            <datalist id="targets">
+              <option value="player/son.dcm">Sonic</option>
+              <option value="player/blz.dcm">Blaze</option>
+              <option value="player/son_ball.dcm">Sonic ball</option>
+              <option value="player/blz_spin.dcm">Blaze spin</option>
+            </datalist>
+            <label class="map-input">Joint map
+              <span class="row"><input id="map" readonly placeholder="Optional JSON"><button type="button" id="chooseMap">Browse</button><button type="button" id="clearMap" hidden>Clear</button></span>
+            </label>
+            <label>Fit<select id="fit"><option value="auto">Auto • Match height</option><option value="exact">Exact • World coordinates</option></select></label>
+            <label>Texture size<select id="textureSize">
+              <option value="256">256 px</option><option value="512">512 px</option><option value="128">128 px</option>
+              <option value="64">64 px</option><option value="0">0 • No textures</option>
+            </select></label>
+            <p class="wide">The game model supplies the skeleton. Blender writes the replacement into your project. Face −Y with +Z up.</p>
+            <div class="row wide end"><button type="button" id="setup">Blender setup</button><button class="primary" data-project>Convert model</button></div>
+          </form>
+        </section>
+        <section id="colors" hidden>
+          <div class="row spread">
+            <h3>Textures &amp; palettes</h3>
+            <div class="row">
+              <button id="pickPalette">Open palette</button>
+              <button id="pickTexture">Open texture</button>
+            </div>
+          </div>
+          <p>Open a DCM model, raw ARGB1555 atlas or DCPL <code>palettes.bin</code> file.</p>
+          <div class="row">
+            <input id="colorPath" value="player/son.dcm" aria-label="Game file path" spellcheck="false">
+            <button id="loadColor">From game</button>
+          </div>
+          <div id="colorEdit" hidden>
+            <div class="row">
+              <select id="imageList" aria-label="Texture or palette"></select>
+              <select id="size" aria-label="Atlas dimensions" hidden></select>
+              <button id="export">Export PNG</button>
+              <button id="replace">Replace PNG</button>
+              <input id="png" type="file" accept="image/png" hidden>
+            </div>
+            <div class="editor">
+              <div class="checker"><canvas id="texture" title="Pick a color"></canvas></div>
+              <div class="palette">
+                <div id="swatches"></div>
+                <div class="row">
+                  <input id="picker" type="color" aria-label="New color">
+                  <button id="recolor" class="fill">Apply color</button>
+                </div>
+                <p id="paletteHint"></p>
+              </div>
+            </div>
+            <div class="row save-edits">
+              <label class="fill">Output path in project<input id="outPath" spellcheck="false" placeholder="player/son.dcm"></label>
+              <button id="undo">Reset edits</button>
+              <button id="saveColor" data-project class="primary">Save to project</button>
+            </div>
+          </div>
+        </section>
+        <section id="blender" hidden>
+          <h3>Blender add-on</h3>
+          <p>Use the Rush panel in Blender to work with the original game skeleton.</p>
+          <div class="steps">
+            <div>
+              <div class="fill">
+                <h4>Choose Blender</h4>
+                <p class="path" id="blenderPath"></p>
+              </div>
+              <button id="blenderExe">Browse</button>
+            </div>
+            <div>
+              <div class="fill">
+                <h4>Install the add-on</h4>
+                <p>Close Blender first so the add-on is available on the next launch.</p>
+              </div>
+              <button class="primary" id="install">Install</button>
+            </div>
+            <div>
+              <div class="fill">
+                <h4>Enable Sonic Rush</h4>
+                <p>In Blender, open Edit → Preferences → Add-ons. Search for “Sonic Rush” and enable it. Press N in the 3D Viewport to open the Rush sidebar.</p>
+              </div>
+            </div>
+          </div>
+          <div class="row end"><button id="goConvert">Model converter</button></div>
+        </section>
+      </div>
+      <div class="buildbar">
+        <div class="fill"><strong id="current"></strong><span id="stats"></span></div>
+        <button id="check" data-project>Validate</button>
+        <button id="build" class="primary" data-project>Build ZIP</button>
+      </div>
+    </div>
+  </main>
+  <footer class="rail">
+    <span id="status" role="status">Starting…</span>
+    <span><kbd>Ctrl</kbd> + <kbd>S</kbd> Save</span>
+    <span><kbd>F1</kbd> Guide</span>
+  </footer>
+  <dialog id="import">
+    <form id="importForm">
+      <h3>Add replacement</h3>
+      <p id="importSource" class="path"></p>
+      <label>Path inside disc<input id="importTarget" required placeholder="player/son.dcm" spellcheck="false"></label>
+      <div class="row end"><button type="button" id="cancelImport">Cancel</button><button class="primary">Add file</button></div>
+    </form>
+  </dialog>
+  <dialog id="message">
+    <h3 id="messageTitle"></h3>
+    <p id="details"></p>
+    <div class="row end">
+      <button id="dismiss" hidden>Cancel</button>
+      <button class="primary" id="accept">OK</button>
+    </div>
+  </dialog>
+  <div id="busy" role="status" hidden><strong></strong></div>
+</body>
+</html>

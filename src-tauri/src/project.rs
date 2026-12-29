@@ -1,0 +1,392 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::{self, File},
+    io::{Read, Seek, SeekFrom, Write},
+    path::{Path, PathBuf},
+};
+pub type Res<T> = Result<T, Box<dyn std::error::Error>>;
+pub const LIMIT: u64 = 128 << 20;
+#[derive(Debug, Default, Serialize, Deserialize, Clone)]
+pub struct Meta {
+    pub id: String,
+    pub name: String,
+    pub author: String,
+    pub version: String,
+    pub description: String,
+}
+#[derive(Serialize)]
+pub struct Asset {
+    pub path: String,
+    pub size: u64,
+}
+#[derive(Serialize)]
+pub struct Project {
+    pub root: PathBuf,
+    pub meta: Meta,
+    pub files: Vec<Asset>,
+}
+
+fn safe_segment(s: &str) -> bool {
+    let base = s.split('.').next().unwrap_or("").trim_end().to_uppercase();
+    let device = matches!(
+        base.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || ["COM", "LPT"].iter().any(|prefix| {
+        base.strip_prefix(prefix)
+            .is_some_and(|t| t.chars().count() == 1 && "0123456789¹²³".contains(t))
+    });
+    !s.is_empty()
+        && s.len() <= 255
+        && !s.ends_with(['.', ' '])
+        && !device
+        && !s
+            .chars()
+            .any(|c| c.is_control() || "<>:\"\\|?*/".contains(c))
+}
+
+pub fn check_path(path: &str) -> Res<()> {
+    if path.len() + 5 >= 512 || path.split('/').count() > 31 || !path.split('/').all(safe_segment) {
+        return Err(format!("Unsafe disc path: {path}").into());
+    }
+    let key = path.to_ascii_lowercase();
+    if matches!(key.as_str(), "debug/start.txt" | "debug/chara.txt") {
+        return Ok(());
+    }
+    let group = key
+        .split_once('/')
+        .ok_or("Use a path such as player/son.dcm.")?
+        .0;
+    let ext = key
+        .rsplit_once('.')
+        .ok_or("The resource needs an extension.")?
+        .1;
+    if !"boss cutscene demo menus models music objects player sound special sprites stages ui vs zonefx".split_whitespace().any(|s|s==group)
+    || !"ama argb1555 bac bbg bin bpd bpl btk csi csp csr dca dcc dcm dcp dct dcv df hbx lyr mnbg nsbma nsbmd nsbta nsbtp pt4 rte sld srb ssd sst txt wav".split_whitespace().any(|s|s==ext) {
+        return Err(format!("Unsupported resource in format 1: {path}").into())
+    }
+    Ok(())
+}
+
+pub fn plain(path: &Path) -> Res<()> {
+    match fs::symlink_metadata(path) {
+        Ok(m) => {
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                if m.file_attributes() & 0x400 != 0 {
+                    return Err("Links and junctions are not allowed.".into());
+                }
+            }
+            if !(m.is_file() || m.is_dir()) {
+                return Err("Expected a regular file or directory.".into());
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+        Err(e) => return Err(e.into()),
+    }
+    Ok(())
+}
+pub fn asset(root: &Path, path: &str) -> Res<PathBuf> {
+    check_path(path)?;
+    let mut out = root.to_owned();
+    plain(&out)?;
+    for part in path.split('/') {
+        out.push(part);
+        plain(&out)?;
+    }
+    Ok(out)
+}
+pub fn read(path: &Path, max: u64) -> Res<Vec<u8>> {
+    plain(path)?;
+    let mut data = Vec::new();
+    let file = File::open(path)?;
+    if file.metadata()?.len() > max {
+        return Err("File exceeds size limit.".into());
+    }
+    file.take(max + 1).read_to_end(&mut data)?;
+    if data.len() as u64 > max {
+        return Err("File exceeds size limit.".into());
+    }
+    Ok(data)
+}
+
+pub fn atomic(path: &Path, write: impl FnOnce(&mut File) -> Res<()>) -> Res<()> {
+    plain(path)?;
+    let parent = path.parent().ok_or("Choose a local destination.")?;
+    fs::create_dir_all(parent)?;
+    let tmp = parent.join(format!(
+        ".rush-{}-{}.tmp",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    let mut file = File::create_new(&tmp)?;
+    let result = (|| {
+        write(&mut file)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&tmp, path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+pub fn put(path: &Path, data: &[u8]) -> Res<()> {
+    atomic(path, |f| Ok(f.write_all(data)?))
+}
+
+impl Meta {
+    pub fn ini(&self) -> Res<String> {
+        let id = &self.id;
+        if !safe_segment(id)
+            || id == "enabled.txt"
+            || id.len() > 63
+            || !id.bytes().enumerate().all(|(i, b)| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || i > 0 && b"._-".contains(&b)
+            })
+        {
+            return Err("Choose a safe ID with 1–63 lowercase letters, digits, dots, dashes or underscores. Start with a letter or digit.".into());
+        }
+        let mut result = format!("[Mod]\nFormat=1\nId={id}\n");
+        for (k, v, limit) in [
+            ("Name", &self.name, 127),
+            ("Author", &self.author, 127),
+            ("Version", &self.version, 63),
+            ("Description", &self.description, 511),
+        ] {
+            if v.len() > limit || v.chars().any(char::is_control) {
+                return Err(format!("{k} must be one line of at most {limit} UTF-8 bytes.").into());
+            }
+            result.push_str(&format!("{k}={}\n", v.trim()))
+        }
+        Ok(result)
+    }
+    fn parse(text: &str) -> Res<Self> {
+        let mut m = HashMap::new();
+        for line in text.trim_start_matches('\u{feff}').lines().map(str::trim) {
+            if line.is_empty() || line.starts_with([';', '#']) || line.eq_ignore_ascii_case("[Mod]")
+            {
+                continue;
+            }
+            let (key, v) = line.split_once('=').ok_or("Invalid mod.ini line.")?;
+            let k = key.trim().to_ascii_lowercase();
+            if !matches!(
+                k.as_str(),
+                "format" | "id" | "name" | "version" | "description" | "author"
+            ) || m.insert(k, v.trim().to_owned()).is_some()
+            {
+                return Err(format!("Unexpected or repeated field: {key}").into());
+            }
+        }
+        if m.get("format").is_some_and(|v| v != "1" && !v.is_empty()) {
+            return Err("Unsupported mod format.".into());
+        }
+        let mut get = |k: &str| m.remove(k).unwrap_or_default();
+        let meta = Self {
+            id: get("id"),
+            name: get("name"),
+            author: get("author"),
+            version: get("version"),
+            description: get("description"),
+        };
+        meta.ini()?;
+        Ok(meta)
+    }
+}
+fn walk(root: &Path, dir: &Path, files: &mut Vec<Asset>, count: &mut usize) -> Res<()> {
+    plain(dir)?;
+    for entry in fs::read_dir(dir)? {
+        *count += 1;
+        if *count > 8190 {
+            return Err("Project has too many files or folders.".into());
+        }
+        let path = entry?.path();
+        plain(&path)?;
+        let rel = path.strip_prefix(root)?;
+        if rel.components().count() > 31 {
+            return Err("Directory nesting exceeds package limit.".into());
+        }
+        if path.is_dir() {
+            walk(root, &path, files, count)?;
+            continue;
+        }
+        let path_str = rel
+            .to_str()
+            .ok_or("Use UTF-8 filenames.")?
+            .replace(std::path::MAIN_SEPARATOR, "/");
+        check_path(&path_str)?;
+        files.push(Asset {
+            path: path_str,
+            size: fs::metadata(path)?.len(),
+        });
+    }
+    Ok(())
+}
+pub fn verify(key: &str, data: &[u8]) -> Res<()> {
+    if data.len() as u64 > LIMIT {
+        return Err("Individual assets must be at most 128 MiB.".into());
+    }
+    let k = key.to_ascii_lowercase();
+    if k == "player/trig.bin" && data.len() != 16642
+        || k == "player/physics.bin" && data.len() != 96
+    {
+        return Err(format!("Incorrect size for {key}.").into());
+    }
+    if k == "debug/start.txt" || k == "debug/chara.txt" {
+        let v = std::str::from_utf8(data)?
+            .strip_suffix('\n')
+            .ok_or("Selectors must end with a newline.")?;
+        let v = v.strip_suffix('\r').unwrap_or(v);
+        if v.len() > 2
+            || !v.bytes().all(|b| b.is_ascii_digit())
+            || v.parse::<u8>()? > if k == "debug/start.txt" { 25 } else { 1 }
+        {
+            return Err("Invalid debug selector.".into());
+        }
+    }
+    Ok(())
+}
+impl Project {
+    pub fn load(root: &Path) -> Res<Self> {
+        plain(root)?;
+        let meta = Meta::parse(std::str::from_utf8(&read(&root.join("mod.ini"), 8192)?)?)?;
+        let disc = root.join("disc");
+        let mut files = vec![];
+        walk(&disc, &disc, &mut files, &mut 0)?;
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(Self {
+            root: root.to_owned(),
+            meta,
+            files,
+        })
+    }
+    pub fn validate(&self) -> Res<u64> {
+        if self.files.is_empty() {
+            return Err("Add at least one resource to disc/.".into());
+        }
+        let mut keys = HashSet::new();
+        let mut size = self.meta.ini()?.len() as u64;
+        for a in &self.files {
+            if !keys.insert(a.path.to_ascii_lowercase()) {
+                return Err(format!("Duplicate resource: {}", a.path).into());
+            }
+            if a.size > LIMIT {
+                return Err(format!("{} exceeds 128 MiB.", a.path).into());
+            }
+            size += a.size;
+            if size > 512 << 20 {
+                return Err("Packages must be at most 512 MiB.".into());
+            }
+            let lower = a.path.to_ascii_lowercase();
+            if lower.starts_with("debug/")
+                || matches!(lower.as_str(), "player/trig.bin" | "player/physics.bin")
+            {
+                verify(
+                    &lower,
+                    &read(&asset(&self.root.join("disc"), &a.path)?, 16642)?,
+                )?;
+            }
+        }
+        Ok(size)
+    }
+    pub fn zip(&self, out: &Path) -> Res<()> {
+        self.validate()?;
+        atomic(out, |f| {
+            let mut central = Vec::new();
+            let mut add = |name: &str, data: &[u8]| -> Res<()> {
+                let mut header = Vec::new();
+                for word in [20u16, 0x800, 0, 0, 33] {
+                    header.extend(word.to_le_bytes())
+                }
+                for n in [crc32fast::hash(data), data.len() as u32, data.len() as u32] {
+                    header.extend(n.to_le_bytes())
+                }
+                header.extend((name.len() as u16).to_le_bytes());
+                header.extend([0, 0]);
+                central.extend(b"PK\x01\x02\x14\x00");
+                central.extend(&header);
+                central.extend([0; 10]);
+                central.extend((f.stream_position()? as u32).to_le_bytes());
+                central.extend(name.as_bytes());
+                f.write_all(b"PK\x03\x04")?;
+                f.write_all(&header)?;
+                f.write_all(name.as_bytes())?;
+                f.write_all(data)?;
+                Ok(())
+            };
+            add("mod.ini", self.meta.ini()?.as_bytes())?;
+            for a in &self.files {
+                let data = read(&asset(&self.root.join("disc"), &a.path)?, LIMIT)?;
+                if data.len() as u64 != a.size {
+                    return Err("A file changed. Retry the export.".into());
+                }
+                verify(&a.path, &data)?;
+                add(&format!("disc/{}", a.path), &data)?;
+            }
+            let offset = f.stream_position()? as u32;
+            f.write_all(&central)?;
+            f.write_all(b"PK\x05\x06\0\0\0\0")?;
+            let count = (self.files.len() + 1) as u16;
+            for _ in 0..2 {
+                f.write_all(&count.to_le_bytes())?
+            }
+            f.write_all(&(central.len() as u32).to_le_bytes())?;
+            f.write_all(&offset.to_le_bytes())?;
+            f.write_all(&[0, 0])?;
+            Ok(())
+        })
+    }
+}
+
+// SPAK v1 stores FNV-1a keys for case-sensitive disc paths. Never unpack
+// the user's base game into the project or include it in the output ZIP.
+pub fn base(root: &Path, key: &str) -> Res<Vec<u8>> {
+    let path = asset(root, key)?;
+    if path.is_file() {
+        return read(&path, LIMIT);
+    }
+    let pak = root.join("data.pak");
+    plain(&pak)?;
+    let mut f = File::open(pak).map_err(|_| format!("Missing {key} and data.pak."))?;
+    let mut h = [0; 16];
+    f.read_exact(&mut h)?;
+    let word = |b: &[u8]| u32::from_le_bytes(b[..4].try_into().unwrap());
+    let (mut lo, mut hi, dirs) = (0u32, word(&h[8..]), word(&h[12..]));
+    if &h[..4] != b"SPAK" || word(&h[4..]) != 1 || dirs > 64 || hi > 1_000_000 {
+        return Err("Invalid SPAK index.".into());
+    }
+    let hash = key.bytes().fold(0x811c9dc5u32, |h, b| {
+        (h ^ b as u32).wrapping_mul(0x01000193)
+    });
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        f.seek(SeekFrom::Start(16 + dirs as u64 * 64 + mid as u64 * 12))?;
+        let mut b = [0; 12];
+        f.read_exact(&mut b)?;
+        let k = word(&b);
+        if k == hash {
+            let (off, n) = (word(&b[4..]) as u64, word(&b[8..]) as u64);
+            if n > LIMIT || off + n > f.metadata()?.len() {
+                return Err("Invalid SPAK entry.".into());
+            }
+            f.seek(SeekFrom::Start(off))?;
+            let mut data = vec![0; n as usize];
+            f.read_exact(&mut data)?;
+            return Ok(data);
+        }
+        if k < hash {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    Err(format!("{key} is not present in this disc.").into())
+}
+
+#[cfg(test)]
+#[path = "project_tests.rs"]
+mod tests;
