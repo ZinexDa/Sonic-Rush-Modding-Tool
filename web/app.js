@@ -5,7 +5,45 @@ const field = name => $("metadata").elements.namedItem(name);
 const leaf = path => path.split(/[\\/]/).pop();
 const say = text => { $("status").textContent = $("status").title = text; };
 const showPath = (id, text) => { $(id).textContent = $(id).title = text; };
-const emptyMeta = { name: "", id: "", author: "", version: "1.0.0", description: "" };
+const defaultGameplay = {
+  super_enabled: false,
+  super_require_clear: true,
+  super_ring_cost: 50,
+  super_ring_drain: 60,
+  super_speed_mult: 135,
+  super_jump_mult: 115,
+  super_allow_bosses: true,
+  super_invincible: true,
+  super_trigger: "any",
+  air_boost: false,
+  homing_rush: false,
+  stomp: false,
+  special_stage_retry: false,
+  phys_top_mult: 100,
+  phys_accel_mult: 100,
+  phys_jump_mult: 100
+};
+const metaKeys = ["name", "id", "author", "version", "description"];
+const gameplayRanges = {
+  super_ring_cost: [1, 999, "Ring cost"],
+  super_ring_drain: [15, 600, "Drain frames"],
+  super_speed_mult: [100, 200, "Super speed multiplier"],
+  super_jump_mult: [100, 160, "Super jump multiplier"],
+  phys_top_mult: [50, 200, "Top speed multiplier"],
+  phys_accel_mult: [50, 200, "Acceleration multiplier"],
+  phys_jump_mult: [50, 200, "Jump height multiplier"]
+};
+const gameplayBools = [
+  "super_enabled",
+  "super_require_clear",
+  "super_allow_bosses",
+  "super_invincible",
+  "air_boost",
+  "homing_rush",
+  "stomp",
+  "special_stage_retry"
+];
+const emptyMeta = { name: "", id: "", author: "", version: "1.0.0", description: "", gameplay: { ...defaultGameplay } };
 let state = { project: null, disc: null, blender: null };
 let currentTab = "project", creating = true, manualId = false, working = false;
 
@@ -98,7 +136,11 @@ function renderFiles(project) {
   list.replaceChildren();
   if (!project?.files.length) {
     const tip = document.createElement("p");
-    tip.textContent = project ? "Use Add file to import a replacement, or save one from Models or Colors." : "Create or open a project to add files.";
+    tip.textContent = project
+      ? gameplayActive(project.meta.gameplay)
+        ? "No replacement files yet. This gameplay-only mod can still be validated and built as Format 2."
+        : "Use Add file to import a replacement, or save one from Models or Colors."
+      : "Create or open a project to add files.";
     list.append(tip);
     return;
   }
@@ -131,22 +173,77 @@ function renderFiles(project) {
   }
 }
 
+function gameplayActive(gp) {
+  const g = { ...defaultGameplay, ...(gp || {}) };
+  return !!(
+    g.super_enabled || g.air_boost || g.homing_rush || g.stomp || g.special_stage_retry ||
+    g.phys_top_mult !== 100 || g.phys_accel_mult !== 100 || g.phys_jump_mult !== 100
+  );
+}
+function gameplayValue() {
+  const gp = {};
+  for (const key of gameplayBools) gp[key] = $("gp_" + key).checked;
+  gp.super_trigger = $("gp_super_trigger").value;
+  for (const key of Object.keys(gameplayRanges)) gp[key] = Number($("gp_" + key).value);
+  return gp;
+}
+function fillGameplay(gp) {
+  const g = { ...defaultGameplay, ...(gp || {}) };
+  for (const key of gameplayBools) $("gp_" + key).checked = !!g[key];
+  $("gp_super_trigger").value = ["any", "select", "lr"].includes(g.super_trigger) ? g.super_trigger : "any";
+  for (const key of Object.keys(gameplayRanges)) $("gp_" + key).value = String(g[key]);
+}
 function metadata() {
-  return Object.fromEntries(Object.keys(emptyMeta).map(key => [key, field(key).value.trim()]));
+  const meta = Object.fromEntries(metaKeys.map(key => [key, field(key).value.trim()]));
+  meta.gameplay = gameplayValue();
+  return meta;
+}
+function projectFieldsDirty() {
+  const initial = creating ? emptyMeta : state.project.meta;
+  return metaKeys.some(key => field(key).value.trim() !== initial[key]);
+}
+function gameplayDirty() {
+  if (creating || !state.project) return false;
+  const initial = { ...defaultGameplay, ...(state.project.meta.gameplay || {}) };
+  const current = gameplayValue();
+  return Object.keys(defaultGameplay).some(key => current[key] !== initial[key]);
+}
+function gameplayIsDefault() {
+  const current = gameplayValue();
+  return Object.keys(defaultGameplay).every(key => current[key] === defaultGameplay[key]);
 }
 function metaDirty() {
-  const initial = creating ? emptyMeta : state.project.meta;
-  return Object.entries(metadata()).some(([key, value]) => value !== initial[key]);
+  return projectFieldsDirty() || gameplayDirty();
+}
+function refreshGameplayUi() {
+  const project = creating ? null : state.project;
+  const current = gameplayValue();
+  const active = gameplayActive(current);
+  const badge = $("formatBadge");
+  badge.textContent = active ? "Format 2 • Gameplay" : "Format 1 • Assets";
+  badge.classList.toggle("is-format2", active);
+  $("superFields").disabled = !project || !current.super_enabled;
+  for (const key of ["phys_top_mult", "phys_accel_mult", "phys_jump_mult"]) {
+    $("gp_" + key + "_val").textContent = $("gp_" + key).value + "%";
+  }
+  for (const el of $("gameplayForm").querySelectorAll("input, select")) {
+    if (el.closest("#superFields")) continue;
+    el.disabled = !project;
+  }
+  $("saveGameplay").disabled = !project || !metaDirty();
+  $("resetGameplay").disabled = !project || gameplayIsDefault();
 }
 function refreshLabels() {
   $("save").disabled = !creating && !metaDirty();
   $("revert").hidden = !state.project && !metaDirty();
   $("revert").textContent = creating && state.project ? "Cancel" : "Reset";
   $("revert").disabled = !creating && !metaDirty();
+  refreshGameplayUi();
 }
 function fillMetadata() {
   const meta = creating ? emptyMeta : state.project.meta;
-  for (const key of Object.keys(emptyMeta)) field(key).value = meta[key];
+  for (const key of metaKeys) field(key).value = meta[key];
+  fillGameplay(meta.gameplay);
   manualId = !creating;
   refreshLabels();
 }
@@ -159,6 +256,7 @@ function update(next, reset = false) {
   const project = creating ? null : state.project;
   const files = project?.files || [], count = files.length;
   for (const button of all("[data-project]")) button.disabled = !project;
+  refreshGameplayUi();
   $("folder").hidden = !project;
   $("projectTitle").textContent = creating ? "New project" : "Mod details";
   $("save").textContent = creating ? "Create project" : "Save changes";
@@ -166,8 +264,10 @@ function update(next, reset = false) {
   showPath("discPath", state.disc || "Select the port's disc folder for game models and animations.");
   showPath("blenderPath", state.blender || "Select your Blender executable.");
   showPath("current", project?.meta.name || project?.meta.id || "No project open");
+  const gpSaved = project && gameplayActive(project.meta.gameplay);
   $("stats").textContent = project
-    ? count + (count === 1 ? " file" : " files") + "  •  " + fileSize(files.reduce((sum, f) => sum + f.size, 0))
+    ? (gpSaved ? "Format 2  •  " : "") + count + (count === 1 ? " file" : " files") + "  •  " +
+      (count === 0 && gpSaved ? "Gameplay only" : fileSize(files.reduce((sum, f) => sum + f.size, 0)))
     : "Create or open a project to build a ZIP.";
   $("install").disabled = !state.blender;
   $("disc").textContent = state.disc ? "Change disc" : "Select disc";
@@ -221,7 +321,14 @@ field("name").oninput = () => {
   if (!manualId) field("id").value = field("name").value.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 63).replace(/^-|-$/g, "");
 };
 $("metadata").oninput = refreshLabels;
-submit("metadata", async () => {
+$("gameplayForm").oninput = refreshLabels;
+$("gameplayForm").onchange = refreshLabels;
+click("resetGameplay", () => {
+  fillGameplay(defaultGameplay);
+  refreshLabels();
+  say("Gameplay reset to defaults. Save to update mod.ini.");
+});
+async function saveMeta() {
   const meta = metadata();
   if (!/^[a-z0-9][a-z0-9._-]{0,62}$/.test(meta.id) || meta.id.endsWith(".")) {
     throw new Error("Use 1–63 lowercase letters, digits, dots, hyphens or underscores for the mod ID. Start with a letter or digit and avoid a final dot.");
@@ -230,13 +337,21 @@ submit("metadata", async () => {
   for (const [key, limit] of Object.entries(limits)) {
     if (new TextEncoder().encode(meta[key]).length > limit) throw new Error("The " + key + " field allows up to " + limit + " UTF-8 bytes.");
   }
+  for (const [key, [min, max, label]] of Object.entries(gameplayRanges)) {
+    const val = meta.gameplay[key];
+    if (!Number.isInteger(val) || val < min || val > max) {
+      throw new Error(label + " must be a whole number between " + min + " and " + max + ".");
+    }
+  }
   const isNew = creating;
   const next = await invoke(isNew ? "create_project" : "save_project", { meta });
   if (isNew && (!next.project || next.project.root === state.project?.root)) return;
   if (isNew) resetEditors();
   update(next, true);
-  say(isNew ? "Project created. Add files or convert a model." : "Saved mod.ini");
-});
+  say(isNew ? "Project created. Add files, tune gameplay or convert a model." : "Saved mod.ini");
+}
+submit("metadata", saveMeta);
+submit("gameplayForm", saveMeta);
 
 let importSource;
 click("add", async () => {
@@ -265,7 +380,10 @@ submit("importForm", async () => {
   say("Project files refreshed");
 });
 function requireSaved() {
-  if (metaDirty() || colorDirty()) throw new Error("Save or reset your pending " + (metaDirty() ? "Project" : "Colors") + " changes first.");
+  if (metaDirty() || colorDirty()) {
+    const where = metaDirty() ? (gameplayDirty() && !projectFieldsDirty() ? "Gameplay" : "Project") : "Colors";
+    throw new Error("Save or reset your pending " + where + " changes first.");
+  }
 }
 click("check", async () => {
   requireSaved();
@@ -290,7 +408,11 @@ document.addEventListener("keydown", e => {
   let button;
   if (e.key === "F1") button = "docs";
   if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-    const save = currentTab === "colors" && colorDirty() ? "saveColor" : "save";
+    const save = currentTab === "colors" && colorDirty()
+      ? "saveColor"
+      : currentTab === "gameplay" && gameplayDirty()
+        ? "saveGameplay"
+        : "save";
     button = ({ n: "new", o: "open", s: save, b: "build" })[e.key.toLowerCase()];
   }
   if (!button) return;

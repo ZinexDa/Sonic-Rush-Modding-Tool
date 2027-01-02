@@ -329,7 +329,8 @@ fn export_png(window: WebviewWindow, name: String, bytes: Vec<u8>) -> Reply<Opti
 fn validate_project(state: Store<'_>) -> Reply<String> {
     with(state, |s| {
         let p = Project::load(s.root()?)?;
-        Ok(format!("Format 1 · {} files · {} bytes\nPackage paths and sizes passed. Test game behavior in the launcher.",p.files.len(),p.validate()?))
+        let fmt = if p.meta.gameplay.is_active() { 2 } else { 1 };
+        Ok(format!("Format {fmt} · {} files · {} bytes\nPackage paths and sizes passed. Test game behavior in the launcher.",p.files.len(),p.validate()?))
     })
 }
 #[tauri::command(async)]

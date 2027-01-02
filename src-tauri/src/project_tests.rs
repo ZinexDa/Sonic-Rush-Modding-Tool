@@ -62,12 +62,189 @@ fn metadata_round_trip_and_limits() -> Res<()> {
     ] {
         assert!(Meta::parse(&format!("Id={id}\n")).is_err(), "{id}");
     }
-    assert!(Meta::parse("Id=test\nFormat=2\n").is_err());
+    assert!(Meta::parse("Id=test\nFormat=3\n").is_err());
+    assert!(Meta::parse("Id=test\nFormat=99\n").is_err());
     let mut edited = meta;
     edited.name = "é".repeat(64);
     assert!(edited.ini().is_err());
     edited.name = "x\nAuthor=second".into();
     assert!(edited.ini().is_err());
+    Ok(())
+}
+
+#[test]
+fn format2_gameplay_round_trip() -> Res<()> {
+    let input = "\
+[mod]
+format=2
+id=super-pack
+name=Super Pack
+version=2.0.0
+
+[superform]
+enabled=1
+requireclear=0
+ringcost=75
+ringdrainframes=90
+speedmult=150
+jumpmult=130
+allowbosses=FALSE
+invincible=TRUE
+trigger=LR
+
+[Moveset]
+AirBoost=true
+HomingRush=0
+Stomp=1
+
+[qol]
+SpecialStageRetry=TRUE
+
+[physics]
+TopSpeedMult=120
+AccelMult=85
+JumpMult=110
+";
+    let meta = Meta::parse(input)?;
+    assert!(meta.gameplay.is_active());
+    assert!(meta.gameplay.super_enabled);
+    assert!(!meta.gameplay.super_require_clear);
+    assert_eq!(meta.gameplay.super_ring_cost, 75);
+    assert_eq!(meta.gameplay.super_ring_drain, 90);
+    assert_eq!(meta.gameplay.super_speed_mult, 150);
+    assert_eq!(meta.gameplay.super_jump_mult, 130);
+    assert!(!meta.gameplay.super_allow_bosses);
+    assert!(meta.gameplay.super_invincible);
+    assert_eq!(meta.gameplay.super_trigger, "lr");
+    assert!(meta.gameplay.air_boost);
+    assert!(!meta.gameplay.homing_rush);
+    assert!(meta.gameplay.stomp);
+    assert!(meta.gameplay.special_stage_retry);
+    assert_eq!(meta.gameplay.phys_top_mult, 120);
+    assert_eq!(meta.gameplay.phys_accel_mult, 85);
+    assert_eq!(meta.gameplay.phys_jump_mult, 110);
+
+    let ini = meta.ini()?;
+    assert!(ini.starts_with("[Mod]\nFormat=2\nId=super-pack\n"));
+    assert!(ini.contains("Enabled=true\n"));
+    assert!(ini.contains("RequireClear=false\n"));
+    assert!(ini.contains("Trigger=lr\n"));
+    assert!(ini.contains("HomingRush=false\n"));
+    let reparsed = Meta::parse(&ini)?;
+    assert_eq!(reparsed.gameplay, meta.gameplay);
+
+    // Turning off all gameplay rules downgrades serialization back to Format 1.
+    let mut cleared = meta;
+    cleared.gameplay = Gameplay::default();
+    let plain_ini = cleared.ini()?;
+    assert!(plain_ini.starts_with("[Mod]\nFormat=1\n"));
+    assert!(!plain_ini.contains("[SuperForm]"));
+    Ok(())
+}
+
+#[test]
+fn format2_validation_and_rejections() -> Res<()> {
+    // Format 1 (explicit or omitted) rejects gameplay sections.
+    for header in ["[Mod]\nFormat=1\nId=bad\n", "[Mod]\nId=bad\n"] {
+        assert!(Meta::parse(&format!("{header}[Moveset]\nStomp=true\n")).is_err());
+        assert!(Meta::parse(&format!("{header}[SuperForm]\nEnabled=true\n")).is_err());
+        assert!(Meta::parse(&format!("{header}[QoL]\nSpecialStageRetry=true\n")).is_err());
+        assert!(Meta::parse(&format!("{header}[Physics]\nTopSpeedMult=120\n")).is_err());
+    }
+
+    let base = "[Mod]\nFormat=2\nId=test\n";
+    for bad in [
+        "[Unknown]\nFoo=1\n",
+        "[SuperForm]\nNope=true\n",
+        "[Moveset]\nStomp=true\nStomp=false\n",
+        "[Moveset]\nStomp=yes\n",
+        "[SuperForm]\nEnabled=2\n",
+        "[SuperForm]\nTrigger=both\n",
+        "[SuperForm]\nRingCost=0\n",
+        "[SuperForm]\nRingCost=1000\n",
+        "[SuperForm]\nRingCost=+50\n",
+        "[SuperForm]\nRingDrainFrames=14\n",
+        "[SuperForm]\nRingDrainFrames=601\n",
+        "[SuperForm]\nSpeedMult=99\n",
+        "[SuperForm]\nSpeedMult=201\n",
+        "[SuperForm]\nJumpMult=99\n",
+        "[SuperForm]\nJumpMult=161\n",
+        "[Physics]\nTopSpeedMult=49\n",
+        "[Physics]\nAccelMult=201\n",
+        "[Physics]\nJumpMult=49\n",
+    ] {
+        assert!(Meta::parse(&format!("{base}{bad}")).is_err(), "{bad}");
+    }
+
+    // Empty Format 2 mods without disc files or active gameplay rules are rejected.
+    let scratch = Scratch::new()?;
+    let missing_disc = scratch.0.join("empty-no-disc");
+    put(
+        &missing_disc.join("mod.ini"),
+        b"[Mod]\nFormat=2\nId=empty\nName=Empty\nVersion=1.0\n",
+    )?;
+    assert!(Project::load(&missing_disc).is_err());
+
+    let inactive_super = scratch.0.join("inactive-super");
+    put(
+        &inactive_super.join("mod.ini"),
+        b"[Mod]\nFormat=2\nId=empty\nName=Empty\nVersion=1.0\n[SuperForm]\nEnabled=false\n",
+    )?;
+    assert!(Project::load(&inactive_super).is_err());
+
+    let empty_disc = scratch.0.join("empty-disc");
+    put(
+        &empty_disc.join("mod.ini"),
+        b"[Mod]\nFormat=2\nId=empty\nName=Empty\nVersion=1.0\n",
+    )?;
+    fs::create_dir(empty_disc.join("disc"))?;
+    let loaded = Project::load(&empty_disc)?;
+    assert!(loaded.validate().is_err());
+    Ok(())
+}
+
+#[test]
+fn format2_gameplay_only_zip() -> Res<()> {
+    let scratch = Scratch::new()?;
+    let root = scratch.0.join("gameplay-only");
+    let meta = Meta {
+        id: "stomp-only".into(),
+        name: "Stomp Only".into(),
+        version: "1.0.0".into(),
+        gameplay: Gameplay {
+            stomp: true,
+            ..Gameplay::default()
+        },
+        ..Meta::default()
+    };
+    let ini = meta.ini()?;
+    assert!(ini.contains("Format=2\n"));
+    put(&root.join("mod.ini"), ini.as_bytes())?;
+    assert!(!root.join("disc").exists());
+
+    let project = Project::load(&root)?;
+    assert!(project.files.is_empty());
+    project.validate()?;
+
+    let out = scratch.0.join("stomp-only.zip");
+    project.zip(&out)?;
+    let data = fs::read(out)?;
+    let word = |i: usize| u16::from_le_bytes(data[i..i + 2].try_into().unwrap()) as usize;
+    let dword = |i: usize| u32::from_le_bytes(data[i..i + 4].try_into().unwrap()) as usize;
+    let end = data.len() - 22;
+    assert_eq!(&data[end..end + 4], b"PK\x05\x06");
+    assert_eq!(word(end + 10), 1);
+    let central = dword(end + 16);
+    assert_eq!(&data[central..central + 4], b"PK\x01\x02");
+    assert_eq!(dword(central + 42), 0);
+    assert_eq!(&data[0..4], b"PK\x03\x04");
+    assert_eq!(dword(14), crc32fast::hash(ini.as_bytes()) as usize);
+    assert_eq!(dword(18), ini.len());
+    assert_eq!(word(26), "mod.ini".len());
+    assert_eq!(&data[30..30 + "mod.ini".len()], b"mod.ini");
+    let start = 30 + "mod.ini".len() + word(28);
+    assert_eq!(&data[start..start + ini.len()], ini.as_bytes());
+    assert_eq!(start + ini.len(), central);
     Ok(())
 }
 

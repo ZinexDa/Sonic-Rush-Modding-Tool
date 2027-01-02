@@ -2,7 +2,7 @@
 
 [Project and setup](../README.md) · [Model conversion and Blender](MODELS.md)
 
-Use this desktop app to make a Format 1 resource mod for the Sonic Rush PC and Android Port. The same ZIP works with both launchers. You can create a project, edit a palette and build a ZIP without installing Blender.
+Use this desktop app to make a Format 1 resource mod or a Format 2 gameplay mod for the Sonic Rush PC and Android Port. The same ZIP works with both launchers. You can create a project, tune gameplay rules, edit a palette and build a ZIP without installing Blender.
 
 ## Try a first mod
 
@@ -81,11 +81,22 @@ For textures, the swatches show up to 16 common visible colors. Click the image 
 
 **Reset edits** discards all pending changes in the current file. Check the output path before saving. An existing project file prompts for confirmation. The original converted game assets remain separate.
 
+## Gameplay rules (Format 2)
+
+Open **Gameplay** to enable runtime tweaks without replacing files in `disc/`:
+
+- **Super Forms** — toggle Super Sonic / Burning Blaze, require a cleared save, allow bosses, toggle invincibility, choose the trigger (`any`, `select`, or `lr`), and tune ring cost (`1–999`), drain frames (`15–600`), speed multiplier (`100–200%`), and jump multiplier (`100–160%`).
+- **Modern Moveset** — toggle **Air Boost**, **Homing Rush**, and **Stomp**.
+- **Quality of Life** — toggle **Special Stage Retry**.
+- **Physics Tuning** — scale top speed, acceleration, and jump height (`50–200%`).
+
+Click **Save gameplay** to write `mod.ini`. When at least one gameplay rule is active, the editor exports **Format 2** (with `[SuperForm]`, `[Moveset]`, `[QoL]`, and `[Physics]` sections as needed) and allows gameplay-only mods with no `disc/` files. Pure asset mods with all rules disabled still export as **Format 1**.
+
 ## Validate, package and test
 
 The tool checks package structure, paths, size limits and selected special files. It cannot prove that a replacement matches its intended model, animation or stage.
 
-- Include at least one replacement. Each file can be up to 128 MiB. The combined uncompressed payload including `mod.ini` can be up to 512 MiB.
+- Format 1 mods must include at least one replacement in `disc/`. Format 2 mods may omit `disc/` when at least one gameplay rule is enabled. Each file can be up to 128 MiB. The combined uncompressed payload including `mod.ini` can be up to 512 MiB.
 - The project may contain up to 8,190 files and directories under `disc/`. Paths there allow up to 31 components. Keep the full archive path under 512 UTF-8 bytes.
 - Use supported game resource paths. Duplicate paths differing only in ASCII letter case, links, junctions and unsafe filenames are rejected.
 - Save pending changes before validation or packaging. The ZIP contains `mod.ini` at the root and the replacement files under `disc/`. Keep the ZIP intact for installation.
@@ -97,7 +108,7 @@ The tool checks package structure, paths, size limits and selected special files
 | --- | --- |
 | Ctrl+N | Start a new project |
 | Ctrl+O | Open an existing project folder |
-| Ctrl+S | Save pending color edits in Colors, otherwise save project details |
+| Ctrl+S | Save pending edits in Colors or Gameplay, otherwise save project details |
 | Ctrl+B | Build a ZIP |
 | F1 | Open the online guide |
 

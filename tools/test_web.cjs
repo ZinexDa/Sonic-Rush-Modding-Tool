@@ -118,7 +118,10 @@ function mock(model, animation, palette) {
       case "create_project":
         state.project = { root: args.meta.id, meta: args.meta, files: [] };
         return snapshot();
-      case "save_project": state.project.meta = args.meta; return snapshot();
+      case "save_project":
+        state.project.meta = structuredClone(args.meta);
+        window.lastSavedMeta = structuredClone(args.meta);
+        return snapshot();
       case "select_file": return { model: "triangle.fbx", dca: "clip.dca", asset: "disc/player/asset.bin", palette: "ui/palettes.bin" }[args.kind];
       case "import_file": state.project.files.push({ path: args.target, size: 2 }); return snapshot();
       case "remove_file": state.project.files = state.project.files.filter(f => f.path !== args.path); return snapshot();
@@ -167,6 +170,22 @@ async function workflow() {
     await click("save");
     type(field("author"), "Test");
     await click("save");
+    await click("gameplayTab");
+    check($("formatBadge").textContent.startsWith("Format 1"), "Initial format badge");
+    $("gp_super_enabled").checked = true;
+    $("gp_super_enabled").dispatchEvent(new Event("change", { bubbles: true }));
+    $("gp_stomp").checked = true;
+    $("gp_stomp").dispatchEvent(new Event("change", { bubbles: true }));
+    type($("gp_super_ring_cost"), "75");
+    check($("formatBadge").textContent.startsWith("Format 2"), "Active format badge");
+    await click("saveGameplay");
+    check(
+      window.lastSavedMeta?.gameplay?.super_enabled === true &&
+      window.lastSavedMeta?.gameplay?.stomp === true &&
+      window.lastSavedMeta?.gameplay?.super_ring_cost === 75,
+      "Saved gameplay metadata"
+    );
+    check(!metaDirty() && $("saveGameplay").disabled, "Gameplay clean after save");
     await click("filesTab");
     await click("add");
     type($("importTarget"), "player/asset.bin");

@@ -13,7 +13,7 @@ Bring your own converted game data for previews and editing. You can create a pr
 ## Workflow
 
 1. Use the port launcher to import your copy of the game. In the editor, choose **Select disc** and point to the resulting folder with `player/son.dcm` and `data.pak`.
-2. Create a project in its own directory. **Files** lists replacements relative to `disc/`. **Models** previews DCM meshes and DCA clips. **Colors** edits embedded textures, raw ARGB1555 images and DCPL palettes.
+2. Create a project in its own directory. **Files** lists replacements relative to `disc/`. **Models** previews DCM meshes and DCA clips. **Colors** edits embedded textures, raw ARGB1555 images and DCPL palettes. **Gameplay** configures Format 2 runtime mods (Super Forms, modern moveset, QoL, and physics multipliers). Pure asset mods still export as Format 1.
 3. For a mesh replacement, use **Blender** to install the optional add-on, restart Blender and enable Sonic Rush in **Edit → Preferences → Add-ons**. The editor can also run the converter in background mode without the add-on installed.
 4. Save your edits, choose **Validate** and **Build ZIP**. Install the resulting archive in **Mods** on either platform. Enable it, check the load order and test an act in the game.
 

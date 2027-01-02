@@ -100,7 +100,7 @@ aside::after {
 .logo img { display: block; width: 100% }
 .art .logo { aspect-ratio: 2 }
 .art .logo img { margin-top: -8% }
-nav { display: grid; justify-items: center; gap: clamp(12px, 2.2vh, 22px); padding: 3.4vh 8px 3.4vh 0 }
+nav { display: grid; justify-items: center; gap: clamp(7px, 1.5vh, 16px); padding: clamp(10px, 2.2vh, 22px) 8px clamp(10px, 2.2vh, 22px) 0 }
 button {
   font: bold .95rem/1 "Segoe UI", system-ui, sans-serif;
   height: var(--height); color: var(--ink); background: linear-gradient(#fff 0 49%, #d9f5ff 50% 100%);
@@ -121,7 +121,7 @@ button:active:not(:disabled) { transform: translateY(2px) }
 button:disabled, input:disabled, select:disabled { opacity: .57; filter: grayscale(.65); cursor: default }
 button.compact { height: calc(var(--height) * .84); font-size: .85rem; padding-inline: .75em }
 nav button, nav button:hover:not(:disabled) {
-  position: relative; width: min(76%, 33vh); height: clamp(37px, 6.05vh, 64px);
+  position: relative; width: min(76%, 33vh); height: clamp(32px, 5.2vh, 56px);
   background: var(--choice) center / 100% 100% no-repeat;
   color: white; font-size: calc(var(--pixel) * .98); padding: 0; border: 0;
   --shade: #0462bd; box-shadow: none;
@@ -156,7 +156,7 @@ nav button[aria-current]::before {
   background: #fffffff5; box-shadow: inset 0 0 0 3px #b5eeff, 0 4px #00509440;
 }
 #pages > section { min-height: 100%; display: flex; flex-direction: column; gap: var(--gap) }
-#projectPath, #files > p, #colors > p, #blender > p { margin-top: calc(var(--gap) * -.66) }
+#projectPath, #files > p, #colors > p, #gameplay > p, #blender > p { margin-top: calc(var(--gap) * -.66) }
 #projectPath { line-height: 1.6 }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap) 1.3rem }
 .wide { grid-column: 1 / -1 }
@@ -217,6 +217,51 @@ select { cursor: pointer }
 #swatches button { border: 1px solid #7694b5; box-shadow: none; padding: 0; height: auto; aspect-ratio: 1; border-radius: 0 }
 #swatches button[aria-pressed="true"] { outline: 3px solid #ffb400; outline-offset: 1px; border-color: var(--ink) }
 #paletteHint { font-size: .85rem }
+#paletteHint { font-size: .85rem }
+.gp-toolbar { flex-wrap: wrap; row-gap: .45rem }
+.gp-title { flex-wrap: wrap; gap: .55rem }
+.badge {
+  display: inline-flex; align-items: center;
+  font: bold .78rem/1 "Segoe UI", system-ui, sans-serif;
+  padding: .3rem .62rem; border-radius: 999px;
+  border: 2px solid #6fa5cf; background: #eaf7ff; color: #16487f; white-space: nowrap;
+}
+.badge.is-format2 {
+  background: linear-gradient(#097ffa, #0058c4); border-color: var(--border);
+  color: white; text-shadow: 0 1px #00167f; box-shadow: inset 0 1px #76eeff;
+}
+.gp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.5vh, 14px) }
+.gp-card {
+  background: #f4fbff; border: 2px solid #8fc2e8; border-radius: 4px;
+  padding: clamp(9px, 1.5vh, 14px) clamp(10px, 1.4vw, 16px);
+  display: flex; flex-direction: column; gap: clamp(6px, 1.1vh, 10px);
+}
+.gp-card.wide { grid-column: 1 / -1 }
+.gp-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  border-bottom: 2px solid var(--line); padding-bottom: .35rem;
+}
+.gp-head h4 { font: calc(var(--pixel) * .78)/1.25 Pixel, monospace; color: #003693 }
+.toggle {
+  display: inline-flex; align-items: center; gap: .45rem;
+  font: bold .9rem/1.2 "Segoe UI", system-ui, sans-serif; color: var(--ink); cursor: pointer;
+}
+.toggle input[type="checkbox"] {
+  width: 1.12rem; height: 1.12rem; margin: 0; padding: 0;
+  accent-color: #0073ed; cursor: pointer; flex: none;
+}
+.gp-fields {
+  border: 0; margin: 0; padding: 0; min-width: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem .8rem;
+}
+.gp-fields:disabled { opacity: .6 }
+.gp-fields .gp-checks { grid-column: 1 / -1 }
+.gp-checks { display: flex; flex-wrap: wrap; gap: .45rem 1.15rem; align-items: center }
+.gp-checks.stack { flex-direction: column; align-items: flex-start; gap: .5rem }
+.gp-note { font-size: .84rem; color: #3d628c }
+.phys-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem 1.2rem }
+.phys-item label { display: flex; justify-content: space-between; align-items: center }
+.phys-item output { font: bold .9rem monospace; color: #0047a8 }
 dialog {
   color: var(--ink); padding: 1.5rem; border: 4px solid var(--border);
   box-shadow: inset 0 0 0 4px #92f3ff; width: min(560px, 82vw);
@@ -238,6 +283,12 @@ dialog p, dialog label { margin-block: 1rem }
   #viewer, #colorEdit { gap: 7px }
   .checker { min-height: 124px }
   .palette { gap: .38rem }
+  nav { gap: clamp(6px, 1.3vh, 14px); padding-block: clamp(8px, 1.8vh, 16px) }
+  nav button, nav button:hover:not(:disabled) { height: clamp(31px, 5vh, 52px) }
+}
+@media (max-width: 900px) {
+  .gp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .phys-grid { grid-template-columns: 1fr; gap: .45rem }
 }
 @media (max-height: 760px) {
   #colors:has(#colorEdit:not([hidden])) > p { display: none }

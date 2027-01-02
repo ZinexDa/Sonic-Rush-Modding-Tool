@@ -20,6 +20,7 @@
         <button data-tab="files">FILES</button>
         <button data-tab="models">MODELS</button>
         <button data-tab="colors">COLORS</button>
+        <button data-tab="gameplay">GAMEPLAY</button>
         <button data-tab="blender">BLENDER</button>
       </nav>
     </aside>
@@ -169,6 +170,85 @@
               <button id="saveColor" data-project class="primary">Save to project</button>
             </div>
           </div>
+        </section>
+        <section id="gameplay" hidden>
+          <div class="row spread gp-toolbar">
+            <div class="row gp-title">
+              <h3>Gameplay</h3>
+              <span id="formatBadge" class="badge">Format 1 • Assets</span>
+            </div>
+            <div class="row">
+              <button type="button" id="resetGameplay" class="compact" data-project>Reset defaults</button>
+              <button type="submit" form="gameplayForm" id="saveGameplay" class="primary" data-project>Save gameplay</button>
+            </div>
+          </div>
+          <p>Enable Super Forms, modern moveset abilities, quality-of-life tweaks or physics multipliers. Mods with no active rules export as Format 1.</p>
+          <form id="gameplayForm" class="gp-grid">
+            <div class="gp-card wide">
+              <div class="gp-head">
+                <h4>Super Forms</h4>
+                <label class="toggle"><input type="checkbox" id="gp_super_enabled"><span>Enabled</span></label>
+              </div>
+              <fieldset id="superFields" class="gp-fields">
+                <div class="gp-checks">
+                  <label class="toggle"><input type="checkbox" id="gp_super_require_clear"><span>Require clear</span></label>
+                  <label class="toggle"><input type="checkbox" id="gp_super_allow_bosses"><span>Allow bosses</span></label>
+                  <label class="toggle"><input type="checkbox" id="gp_super_invincible"><span>Invincible</span></label>
+                </div>
+                <label>Trigger
+                  <select id="gp_super_trigger">
+                    <option value="any">Any (Select or L+R)</option>
+                    <option value="select">Select</option>
+                    <option value="lr">L + R</option>
+                  </select>
+                </label>
+                <label>Ring cost
+                  <input type="number" id="gp_super_ring_cost" min="1" max="999" step="1" value="50">
+                </label>
+                <label>Drain frames
+                  <input type="number" id="gp_super_ring_drain" min="15" max="600" step="1" value="60">
+                </label>
+                <label>Speed mult (%)
+                  <input type="number" id="gp_super_speed_mult" min="100" max="200" step="1" value="135">
+                </label>
+                <label>Jump mult (%)
+                  <input type="number" id="gp_super_jump_mult" min="100" max="160" step="1" value="115">
+                </label>
+              </fieldset>
+            </div>
+            <div class="gp-card">
+              <div class="gp-head"><h4>Modern Moveset</h4></div>
+              <div class="gp-checks stack">
+                <label class="toggle"><input type="checkbox" id="gp_air_boost"><span>Air Boost</span></label>
+                <label class="toggle"><input type="checkbox" id="gp_homing_rush"><span>Homing Rush</span></label>
+                <label class="toggle"><input type="checkbox" id="gp_stomp"><span>Stomp</span></label>
+              </div>
+            </div>
+            <div class="gp-card">
+              <div class="gp-head"><h4>Quality of Life</h4></div>
+              <div class="gp-checks stack">
+                <label class="toggle"><input type="checkbox" id="gp_special_stage_retry"><span>Special Stage Retry</span></label>
+              </div>
+              <p class="gp-note">Allows retrying a failed Special Stage right away.</p>
+            </div>
+            <div class="gp-card wide">
+              <div class="gp-head"><h4>Physics Tuning</h4></div>
+              <div class="phys-grid">
+                <div class="phys-item">
+                  <label for="gp_phys_top_mult"><span>Top Speed</span><output id="gp_phys_top_mult_val">100%</output></label>
+                  <input type="range" id="gp_phys_top_mult" min="50" max="200" step="1" value="100">
+                </div>
+                <div class="phys-item">
+                  <label for="gp_phys_accel_mult"><span>Acceleration</span><output id="gp_phys_accel_mult_val">100%</output></label>
+                  <input type="range" id="gp_phys_accel_mult" min="50" max="200" step="1" value="100">
+                </div>
+                <div class="phys-item">
+                  <label for="gp_phys_jump_mult"><span>Jump Height</span><output id="gp_phys_jump_mult_val">100%</output></label>
+                  <input type="range" id="gp_phys_jump_mult" min="50" max="200" step="1" value="100">
+                </div>
+              </div>
+            </div>
+          </form>
         </section>
         <section id="blender" hidden>
           <h3>Blender add-on</h3>
